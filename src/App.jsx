@@ -7,7 +7,7 @@ const STORAGE_KEY = 'fraction_viz_state';
 const App = () => {
   const [rows, setRows] = useState(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [{ id: Date.now(), whole: "0", numerator: "3", denominator: "4" }];
+    return saved ? JSON.parse(saved) : [{ id: Date.now(), whole: "0", numerator: "3", denominator: "4", viewType: 'circle' }];
   });
 
   useEffect(() => {
@@ -15,7 +15,7 @@ const App = () => {
   }, [rows]);
 
   const addRow = () => {
-    setRows([...rows, { id: Date.now(), whole: "0", numerator: "1", denominator: "2" }]);
+    setRows([...rows, { id: Date.now(), whole: "0", numerator: "1", denominator: "2", viewType: 'circle' }]);
   };
 
   const removeRow = (id) => {
@@ -38,17 +38,33 @@ const App = () => {
 
   let comparison = null;
   if (rows.length >= 2) {
-    const v1 = getFractionValue(rows[0]);
-    const v2 = getFractionValue(rows[1]);
-    let sign = "=";
-    if (v1 > v2) sign = ">";
-    if (v1 < v2) sign = "<";
+    // Sort a copy of rows by numeric value
+    const sortedRows = [...rows].sort((a, b) => getFractionValue(a) - getFractionValue(b));
 
     comparison = (
       <div className="comparison-badge">
-        <PrettyFraction data={rows[0]} whole={parseInt(rows[0].whole)} num={parseInt(rows[0].numerator)} den={parseInt(rows[0].denominator)} minimal />
-        <span className="sign">{sign}</span>
-        <PrettyFraction data={rows[1]} whole={parseInt(rows[1].whole)} num={parseInt(rows[1].numerator)} den={parseInt(rows[1].denominator)} minimal />
+        {sortedRows.map((row, index) => {
+          const isLast = index === sortedRows.length - 1;
+          const currentVal = getFractionValue(row);
+          const nextVal = !isLast ? getFractionValue(sortedRows[index + 1]) : null;
+          let sign = "";
+
+          if (!isLast) {
+            sign = currentVal === nextVal ? "=" : "<";
+          }
+
+          return (
+            <React.Fragment key={row.id}>
+              <PrettyFraction
+                whole={parseInt(row.whole) || 0}
+                num={parseInt(row.numerator) || 0}
+                den={parseInt(row.denominator) || 1}
+                minimal
+              />
+              {!isLast && <span className="sign">{sign}</span>}
+            </React.Fragment>
+          );
+        })}
       </div>
     );
   }

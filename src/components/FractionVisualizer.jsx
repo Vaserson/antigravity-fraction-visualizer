@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import CircleFraction from './CircleFraction';
+import ChocolateFraction from './ChocolateFraction';
 import PrettyFraction from './PrettyFraction';
 
 import NumberInput from './NumberInput';
@@ -7,7 +8,8 @@ import NumberInput from './NumberInput';
 const gcd = (a, b) => (b === 0 ? a : gcd(b, a % b));
 
 const FractionVisualizer = ({ id, data, onChange, onRemove }) => {
-    const { whole, numerator, denominator } = data;
+    const { whole, numerator, denominator, viewType = 'circle' } = data;
+    const [showSimplification, setShowSimplification] = useState(false);
 
     const w = Math.min(999, Math.max(0, parseInt(whole) || 0));
     const num = Math.min(999, Math.max(0, parseInt(numerator) || 0));
@@ -28,11 +30,32 @@ const FractionVisualizer = ({ id, data, onChange, onRemove }) => {
     const simplifiedNum = (totalNum / commonDivisor) % (den / commonDivisor);
     const simplifiedDen = den / commonDivisor;
 
-    const circles = [];
-    const totalCircles = Math.max(1, Math.ceil((totalNum || 1) / den));
+    const visualizations = [];
+    const totalVis = Math.max(1, Math.ceil((totalNum || 1) / den));
 
-    for (let i = 0; i < totalCircles; i++) {
-        const isLast = i === totalCircles - 1;
+    const toggleView = () => {
+        const nextView = viewType === 'circle' ? 'chocolate' : 'circle';
+        onChange(id, { ...data, viewType: nextView });
+    };
+
+    const handleToMixed = () => {
+        onChange(id, {
+            ...data,
+            whole: mixedWhole.toString(),
+            numerator: mixedNum.toString()
+        });
+    };
+
+    const handleToImproper = () => {
+        onChange(id, {
+            ...data,
+            whole: "0",
+            numerator: totalNum.toString()
+        });
+    };
+
+    for (let i = 0; i < totalVis; i++) {
+        const isLast = i === totalVis - 1;
         let filled = den;
 
         if (isLast) {
@@ -48,15 +71,27 @@ const FractionVisualizer = ({ id, data, onChange, onRemove }) => {
             }
         }
 
-        circles.push(
-            <CircleFraction
-                key={i}
-                segments={den}
-                filledSegments={filled}
-                overlaySegments={canSimplify ? overlaySegs : 0}
-                overlayDenominator={canSimplify ? simplifiedDen : 0}
-            />
-        );
+        if (viewType === 'circle') {
+            visualizations.push(
+                <CircleFraction
+                    key={i}
+                    segments={den}
+                    filledSegments={filled}
+                    overlaySegments={(canSimplify && showSimplification) ? overlaySegs : 0}
+                    overlayDenominator={(canSimplify && showSimplification) ? simplifiedDen : 0}
+                />
+            );
+        } else {
+            visualizations.push(
+                <ChocolateFraction
+                    key={i}
+                    segments={den}
+                    filledSegments={filled}
+                    overlaySegments={(canSimplify && showSimplification) ? overlaySegs : 0}
+                    overlayDenominator={(canSimplify && showSimplification) ? simplifiedDen : 0}
+                />
+            );
+        }
     }
 
     return (
@@ -88,37 +123,49 @@ const FractionVisualizer = ({ id, data, onChange, onRemove }) => {
                 </div>
 
                 <div className="labels-container">
-                    {isImproper && (
-                        <div className="improper-badge">
-                            <span>Неправильний дріб:</span>
-                            <PrettyFraction num={totalNum} den={den} type="mixed" minimal />
+                    {(totalNum > den) && (
+                        <div className="clickable-label unmixed" onClick={handleToImproper} title="Перетворити на неправильний дріб">
+                            <PrettyFraction
+                                label="Неправильний дріб:"
+                                num={totalNum}
+                                den={den}
+                                type="improper"
+                            />
                         </div>
                     )}
 
                     {(totalNum > 0) && (
-                        <PrettyFraction
-                            label="Правильний дріб:"
-                            whole={mixedWhole}
-                            num={mixedNum}
-                            den={den}
-                            type="mixed"
-                        />
+                        <div className="clickable-label" onClick={handleToMixed} title="Перетворити на правильний дріб">
+                            <PrettyFraction
+                                label="Правильний дріб:"
+                                whole={mixedWhole}
+                                num={mixedNum}
+                                den={den}
+                                type="mixed"
+                            />
+                        </div>
                     )}
 
                     {canSimplify && (
-                        <PrettyFraction
-                            label="Можна скоротити до:"
-                            whole={simplifiedWhole}
-                            num={simplifiedNum}
-                            den={simplifiedDen}
-                            type="simplified"
-                        />
+                        <div
+                            className={`clickable-label ${showSimplification ? 'active' : ''}`}
+                            onClick={() => setShowSimplification(!showSimplification)}
+                            title={showSimplification ? "Приховати скорочення" : "Показати скорочення"}
+                        >
+                            <PrettyFraction
+                                label="Можна скоротити до:"
+                                whole={simplifiedWhole}
+                                num={simplifiedNum}
+                                den={simplifiedDen}
+                                type="simplified"
+                            />
+                        </div>
                     )}
                 </div>
             </div>
 
-            <div className="visualization">
-                {circles}
+            <div className="visualization clickable" onClick={toggleView} title="Натисніть для зміни вигляду (Круг / Шоколад)">
+                {visualizations}
             </div>
         </div>
     );
